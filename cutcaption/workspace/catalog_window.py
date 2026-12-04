@@ -2,7 +2,8 @@
 
 from tkinter import ttk
 
-from ..model.catalog import field_counts, project_identity, remove_speaker, remove_track, store_speaker, store_track
+from ..model.catalog import (field_counts, project_identity, remove_speaker, remove_track,
+                            set_broadcast_start, store_speaker, store_track)
 from ..quality.checks import inspect
 from .reporting import Report, Table, describe, entry, note, subsection
 
@@ -22,10 +23,13 @@ class ProjectCatalog(Report):
         tabs.pack(fill="both", expand=True)
         track_tab = ttk.Frame(tabs, padding=7)
         speaker_tab = ttk.Frame(tabs, padding=7)
+        broadcast_tab = ttk.Frame(tabs, padding=7)
         tabs.add(track_tab, text="Languages")
         tabs.add(speaker_tab, text="Speakers")
+        tabs.add(broadcast_tab, text="Broadcast")
         self.build_tracks(track_tab)
         self.build_speakers(speaker_tab)
+        self.build_broadcast(broadcast_tab)
         self.refresh()
 
     def build_tracks(self, panel):
@@ -56,6 +60,19 @@ class ProjectCatalog(Report):
         self.discard_speaker.pack(side="left")
         self.speakers = Table(panel, [("Speaker ID", 150), ("Credited name", 350), ("Captions", 90)],
                               select=self.pick_speaker)
+
+    def build_broadcast(self, panel):
+        controls = subsection(panel)
+        ttk.Label(controls, text="29.97 drop-frame start").pack(side="left", padx=(0, 5))
+        current = self.project.broadcast.start if self.project.broadcast is not None else "00:00:00;00"
+        self.broadcast_start = entry(controls, "", value=current, width=16)
+        ttk.Button(controls, text="Apply broadcast start", command=self.apply_broadcast).pack(side="left")
+        describe(note(panel, 6),
+                 "TV distribution labels run at 29.97 drop-frame (30000/1001). "
+                 "Enter the first label of this episode, for example 01:00:00;00. "
+                 "At ordinary minutes the ;00 and ;01 labels are skipped; every tenth "
+                 "minute stays continuous. The in-program frame and tick times are kept "
+                 "unchanged, and the same mapping drives the workbench readout and review.json.")
 
     def ensure_current(self):
         if self.project is not self.work.project:
@@ -153,6 +170,9 @@ class ProjectCatalog(Report):
     def apply_speaker(self):
         self.update(lambda: store_speaker(self.project, self.speaker.get(), self.speaker_title.get(),
                                           prior=self.selected_speaker))
+
+    def apply_broadcast(self):
+        self.update(lambda: set_broadcast_start(self.project, self.broadcast_start.get()))
 
     def delete_speaker(self):
         self.update(lambda: remove_speaker(self.project, self.selected_speaker))

@@ -137,3 +137,13 @@ def timecode(ms):
     minutes, sec = divmod(s, 60)
     hour, minute = divmod(minutes, 60)
     return f"{hour:02}:{minute:02}:{sec:02}.{milli:03}"
+
+
+def __getattr__(name):
+    # Drop-frame broadcast helpers live in .broadcast; expose them on this
+    # timeline module too while keeping the import graph cycle-free.
+    from . import broadcast as _broadcast
+
+    if hasattr(_broadcast, name):
+        return getattr(_broadcast, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

@@ -11,6 +11,7 @@ from ..timing.conform import preview
 from ..model.project import Cue, load_project, read_json, save_project
 from ..release.package import publish
 from ..quality.checks import inspect
+from ..timing.broadcast import broadcast_for_project
 from ..timing.timeline import milliseconds, timecode
 
 from .timeline_reports import CaptionSearch, TimelineRegister
@@ -30,6 +31,7 @@ class Workbench:
     def __init__(self, root, project):
         self.root = root
         self.project = project
+        self.broadcast = broadcast_for_project(project)
         self.frame = 0
         self.selected = None
         self.job = None
@@ -170,6 +172,7 @@ class Workbench:
         if project is not None:
             self.pause()
             self.project = project
+            self.broadcast = broadcast_for_project(project)
             self.frame = min(self.frame, len(project.timeline.frames) - 1)
         self.root.title(f"CutCaption | {self.project.title} | {self.project.version}")
         languages = tuple(track.language for track in self.project.tracks)
@@ -222,8 +225,20 @@ class Workbench:
                                                    fill="#14161c", outline="")
                 self.canvas.tag_lower(box, item)
         self.paint_scrubber(frame)
-        tc = timecode(milliseconds(frame.start_tick, timeline.clock))
-        self.clock_label.configure(text=f"{tc}  •  frame {self.frame}")
+        broadcast_tc = self.broadcast.label_at_tick(frame.start_tick)
+        relative_tc = timecode(milliseconds(frame.start_tick, timeline.clock))
+        self.clock_label.configure(
+            text=f"{broadcast_tc}  •  frame {self.frame}  •  in-program {relative_tc}")
+
+    def broadcast_timecode(self, frame=None):
+        """The delivery DF timecode shown for a workbench frame.
+
+        Shares ``timing.broadcast`` with publish evidence so positioning and
+        the review manifest agree on half-frame VFR boundaries.
+        """
+        index = self.frame if frame is None else frame
+        render_frame = self.project.timeline.frames[index]
+        return self.broadcast.label_at_tick(render_frame.start_tick)
 
     def paint_scrubber(self, frame):
         timeline = self.project.timeline

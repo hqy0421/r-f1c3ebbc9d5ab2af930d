@@ -4,6 +4,7 @@ from dataclasses import replace
 import re
 
 from .project import Track
+from ..timing.broadcast import BroadcastSettings
 
 
 def project_identity(project, title):
@@ -11,6 +12,15 @@ def project_identity(project, title):
     if not clean:
         raise ValueError("Enter a project title.")
     return replace(project, title=clean)
+
+
+def set_broadcast_start(project, start):
+    """Store the episode's 29.97 drop-frame start timecode.
+
+    Validation happens while constructing :class:`BroadcastSettings`, so an
+    invalid start raises before the workbench or delivery package changes.
+    """
+    return replace(project, broadcast=BroadcastSettings(start.strip()))
 
 
 def store_speaker(project, key, title, *, prior=None):

@@ -7,6 +7,7 @@ import re
 from tempfile import NamedTemporaryFile
 
 from ..timing.timeline import Media, Shot, Timeline, integer, label
+from ..timing.broadcast import BroadcastSettings
 
 
 @dataclass(frozen=True)
@@ -55,6 +56,7 @@ class Project:
     cues: tuple[Cue, ...]
     markers: tuple[Marker, ...]
     losses: tuple[Loss, ...] = ()
+    broadcast: BroadcastSettings | None = None
 
     def __post_init__(self):
         label(self.title, "title")
@@ -129,6 +131,16 @@ def load_project(path):
     if type(data["schema"]) is not int or data["schema"] != 1:
         raise ValueError("unsupported project schema")
     clock = integer(data["clock"], "time base", 1)
+    broadcast_data = data.get("broadcast")
+    if isinstance(broadcast_data, dict):
+        broadcast = BroadcastSettings.from_dict(broadcast_data)
+    elif broadcast_data is None and isinstance(
+            data.get("start_timecode") or data.get("broadcast_start"), str):
+        broadcast = BroadcastSettings(data.get("start_timecode") or data.get("broadcast_start"))
+    elif broadcast_data is None:
+        broadcast = None
+    else:
+        raise ValueError("broadcast settings must be an object with a start timecode")
     return Project(
         data["title"], data["version"],
         Timeline(clock, tuple(Media.from_dict(row, clock) for row in data["media"]),
@@ -138,6 +150,7 @@ def load_project(path):
         tuple(Marker(**row) for row in data["markers"]),
         tuple(Loss(row["kind"], row["id"], row["from_version"], tuple(row["missing"]))
               for row in data.get("losses", [])),
+        broadcast,
     )
 
 
@@ -156,6 +169,7 @@ def project_data(project):
         "speakers": dict(project.speakers), "tracks": [asdict(track) for track in project.tracks],
         "cues": [asdict(cue) for cue in project.cues], "markers": [asdict(marker) for marker in project.markers],
         "losses": [asdict(loss) for loss in project.losses],
+        **({"broadcast": asdict(project.broadcast)} if project.broadcast is not None else {}),
     }
 
 

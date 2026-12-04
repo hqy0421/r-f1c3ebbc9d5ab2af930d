@@ -9,7 +9,9 @@ from ..quality.checks import inspect
 from ..quality.summary import summarize_tracks
 from ..release.inspection import inspect_release
 from ..release.package import publish
-from ..release.tables import finding_report, save_csv, summary_report, text_csv
+from ..release.tables import (broadcast_report, finding_report, save_csv, summary_report,
+                              text_csv)
+from ..timing.broadcast import broadcast_for_project, broadcast_rows
 
 
 def languages(project, requested):
@@ -32,8 +34,17 @@ def make_parser():
         command.add_argument("--language", action="append")
         if name == "publish":
             command.add_argument("destination", type=Path)
+            command.add_argument("--start", "--start-timecode", dest="start_timecode",
+                                 help="episode 29.97 drop-frame start timecode, e.g. 01:00:00;00")
         else:
             command.add_argument("--out", type=Path)
+    timecode = commands.add_parser("timecode",
+                                  help="write the 29.97 drop-frame timecode register as CSV")
+    timecode.add_argument("project", type=Path)
+    timecode.add_argument("--language", action="append")
+    timecode.add_argument("--start", "--start-timecode", dest="start_timecode",
+                          help="episode 29.97 drop-frame start timecode, e.g. 01:00:00;00")
+    timecode.add_argument("--out", type=Path)
     check = commands.add_parser("verify", help="verify a published delivery against its review evidence")
     check.add_argument("folder", type=Path)
     check.add_argument("--out", type=Path)
@@ -65,7 +76,11 @@ def main(argv):
         project = load_project(args.project)
         chosen = languages(project, args.language)
         if args.command == "publish":
-            publish(project, args.destination, chosen)
+            publish(project, args.destination, chosen,
+                    start_timecode=getattr(args, "start_timecode", None))
+        elif args.command == "timecode":
+            clock = broadcast_for_project(project, getattr(args, "start_timecode", None))
+            emit(broadcast_report(broadcast_rows(project, chosen, clock)), args.out)
         elif args.command == "coverage":
             tracks, _ = summarize_tracks(project, chosen)
             emit(summary_report(project, tracks), args.out)

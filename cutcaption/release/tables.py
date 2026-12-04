@@ -67,3 +67,13 @@ def summary_report(project, reports):
              row.longest_gap_ticks, round(float(row.weighted_cps), 2),
              ", ".join(f"{kind}={count}" for kind, count in row.finding_counts)) for row in reports)
     return text_csv(columns, rows)
+
+
+def broadcast_report(rows):
+    columns = ("cut", "language", "cue", "start_frame", "end_frame", "start_tick", "end_tick",
+               "distribution_start_frame", "distribution_end_frame", "start_timecode", "end_timecode")
+    records = ((row["cut"], row["language"], row["cue"], row["start_frame"], row["end_frame"],
+                row["start_tick"], row["end_tick"], row["distribution_start_frame"],
+                row["distribution_end_frame"], row["start_timecode"], row["end_timecode"])
+               for row in rows)
+    return text_csv(columns, records)

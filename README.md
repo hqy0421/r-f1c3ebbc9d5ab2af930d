@@ -51,6 +51,38 @@ WebVTT uses nearest milliseconds with ties up, rejects a collapsed interval, and
 annotations and lanes. The package contains language-specific bytes and review evidence generated
 from the same in-memory snapshot. It publishes to a new directory.
 
+## Broadcast timecode (29.97 drop-frame)
+
+TV distribution reads SMPTE 29.97 drop-frame labels (`HH:MM:SS;FF`, actual rate 30000/1001) that may
+run from each episode's own non-zero start, while the project ticks and integer frame ranges keep
+the in-program relative time. The drop rule skips labels `MM:00:00;00` and `MM:00:00;01` at every
+ordinary minute (minute not divisible by 10); the tenth minute and every later decadal minute keep
+continuous labels (`...:59;29` -> `MM:00:00;00`). The skipped names never remove frames from the
+contiguous 29.97 frame axis, so a caption spanning an ordinary-minute boundary keeps its full
+distribution frame span.
+
+The canonical mapping lives in `cutcaption.timing.broadcast` and is shared by the workbench clock
+readout and `review.json`: exact program ticks are snapped to the distribution grid with
+nearest-frame, half-frame ties up (integer rational arithmetic), so a VFR boundary sitting on a
+half frame lands on the same distribution frame in the editor and in the delivery evidence. Each
+cue record gains `timecode` (the `[start, end]` DF labels including the episode origin),
+`distribution_frames` and `distribution_frame_count`; markers gain `timecode` and
+`distribution_frame`; the evidence `broadcast` block records the rate and start. The WebVTT files
+keep their millisecond timings unchanged.
+
+Set the episode start in Project settings → Broadcast tab, store it as
+`"broadcast": {"start": "01:00:00;00"}` in the project JSON, or pass it per publish:
+
+```text
+python -m cutcaption publish examples/pilot.json local-release --start "01:00:00;00"
+python -m cutcaption timecode examples/pilot.json --start "01:00:00;00" --out tc.csv
+```
+
+A malformed, out-of-range or non-legal drop-frame start (for example `00:01:00;00`, a label the
+drop rule skips) raises a `ValueError` naming the problem before any package directory or staging
+area is created; the CLI prints `CutCaption: ...` and exits with status 2, and no partial package is
+left behind.
+
 Worked example after cut B: **en-street** occupies frames [1, 4), ticks [70000, 270000) at a
 120000 ticks/s clock. The **turn** marker moves to frame 2, tick 130000. Frames [6, 9) are the new
 ticket insert and contain no inherited captions; `en-booth` remains in the loss evidence.
